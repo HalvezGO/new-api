@@ -18,12 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ColumnDef } from '@tanstack/react-table'
 import { GitBranch, Sparkles, KeyRound } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import {
   Popover,
   PopoverContent,
@@ -79,6 +80,7 @@ import type { LogOtherData } from '../../types'
 import { LogCostDisplay } from '../log-cost-display'
 import { ModelBadge } from '../model-badge'
 import { RequestPluginLogMarker } from '../request-plugin-record'
+import { RetryHistoryDialog } from '../retry-history-dialog'
 import { TimingMetricsCell, StreamTpsCell } from '../timing-metrics-cell'
 import { useUsageLogsContext } from '../usage-logs-provider'
 
@@ -406,6 +408,8 @@ export function useCommonLogsColumns(
               setAffinityDialogOpen,
             } = useUsageLogsContext()
             const log = row.original
+            const [retryChainOpen, setRetryChainOpen] = useState(false)
+            const [retryHistoryOpen, setRetryHistoryOpen] = useState(false)
 
             if (!isDisplayableLogType(log.type)) return null
 
@@ -419,6 +423,7 @@ export function useCommonLogsColumns(
             const channelChain = hasRetryChain
               ? useChannel.join(' → ')
               : undefined
+            const retryFailures = (other?.retry_failures ?? []).filter(Boolean)
             const channelDisplay = log.channel_name
               ? `${log.channel_name} #${log.channel}`
               : `#${log.channel}`
@@ -459,7 +464,10 @@ export function useCommonLogsColumns(
                         />
                       )}
                       {hasRetryChain && (
-                        <Popover>
+                        <Popover
+                          open={retryChainOpen}
+                          onOpenChange={setRetryChainOpen}
+                        >
                           <PopoverTrigger
                             render={
                               <button
@@ -481,7 +489,24 @@ export function useCommonLogsColumns(
                             className='w-64 text-xs'
                           >
                             <div className='flex flex-col gap-1'>
-                              <p className='font-medium'>{t('Retry Chain')}</p>
+                              <div className='flex items-center justify-between gap-2'>
+                                <p className='font-medium'>
+                                  {t('Retry Chain')}
+                                </p>
+                                {retryFailures.length > 0 && (
+                                  <Button
+                                    variant='link'
+                                    size='xs'
+                                    className='h-auto p-0 text-xs'
+                                    onClick={() => {
+                                      setRetryChainOpen(false)
+                                      setRetryHistoryOpen(true)
+                                    }}
+                                  >
+                                    {t('Details')}
+                                  </Button>
+                                )}
+                              </div>
                               <p className='text-muted-foreground font-mono break-all'>
                                 {channelChain}
                               </p>
@@ -551,6 +576,16 @@ export function useCommonLogsColumns(
                     </div>
                   </TooltipContent>
                 </Tooltip>
+                {retryFailures.length > 0 && (
+                  <RetryHistoryDialog
+                    failures={retryFailures}
+                    truncated={other?.retry_failures_truncated}
+                    isAdmin={isAdmin}
+                    open={retryHistoryOpen}
+                    onOpenChange={setRetryHistoryOpen}
+                    hideTrigger
+                  />
+                )}
               </TooltipProvider>
             )
           },

@@ -43,25 +43,37 @@ interface RetryHistoryDialogProps {
    * not put them back on screen for non-admins.
    */
   isAdmin: boolean
+  /** Label for the built-in trigger. Defaults to the retried-attempts link. */
+  triggerLabel?: string
+  /** Controlled dialog state; omit to use the built-in trigger and state. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** Hide the built-in trigger when another control opens the dialog. */
+  hideTrigger?: boolean
 }
 
 export function RetryHistoryDialog(props: RetryHistoryDialogProps) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = props.open ?? internalOpen
+  const setOpen = props.onOpenChange ?? setInternalOpen
 
   if (props.failures.length === 0) return null
 
   return (
     <>
-      <Button
-        variant='link'
-        size='xs'
-        className='h-auto max-w-full p-0 text-start whitespace-normal'
-        onClick={() => setOpen(true)}
-      >
-        {t('Retried {{count}} attempts', { count: props.failures.length })}
-        {props.truncated ? '…' : ''}
-      </Button>
+      {!props.hideTrigger && (
+        <Button
+          variant='link'
+          size='xs'
+          className='h-auto max-w-full p-0 text-start whitespace-normal'
+          onClick={() => setOpen(true)}
+        >
+          {props.triggerLabel ??
+            t('Retried {{count}} attempts', { count: props.failures.length })}
+          {props.truncated ? '…' : ''}
+        </Button>
+      )}
 
       <Dialog
         open={open}
