@@ -1,6 +1,7 @@
 package channel
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -669,5 +670,5 @@ func newTaskAPIRequest(c *gin.Context, fullRequestURL string, requestBody io.Rea
 	if c == nil || c.Request == nil {
 		return nil, errors.New("task client request is missing")
 	}
-	return http.NewRequestWithContext(c.Request.Context(), c.Request.Method, fullRequestURL, requestBody)
+	return http.NewRequestWithContext(context.WithoutCancel(c.Request.Context()), c.Request.Method, fullRequestURL, requestBody)
 }

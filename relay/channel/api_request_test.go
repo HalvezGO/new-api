@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewTaskAPIRequestInheritsClientCancellation(t *testing.T) {
+func TestNewTaskAPIRequestDetachesClientCancellation(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	requestContext, cancel := context.WithCancel(context.Background())
@@ -22,7 +22,9 @@ func TestNewTaskAPIRequestInheritsClientCancellation(t *testing.T) {
 	require.NoError(t, err)
 	cancel()
 
-	require.ErrorIs(t, upstream.Context().Err(), context.Canceled)
+	// A task submission may already be creating upstream work; a client
+	// disconnect must not cancel it before the task id can be recorded.
+	require.NoError(t, upstream.Context().Err())
 }
 
 func TestProcessHeaderOverride_ChannelTestSkipsPassthroughRules(t *testing.T) {
