@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ColumnDef } from '@tanstack/react-table'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -55,14 +55,42 @@ interface RetryHistoryDialogProps {
 export function RetryHistoryDialog(props: RetryHistoryDialogProps) {
   const { t } = useTranslation()
   const [internalOpen, setInternalOpen] = useState(false)
+  const [snapshot, setSnapshot] = useState<{
+    failures: RetryFailureEntry[]
+    truncated?: boolean
+  } | null>(null)
   const open = props.open ?? internalOpen
   const setOpen = props.onOpenChange ?? setInternalOpen
 
-  if (props.failures.length === 0) return null
+  // Freeze the opened log's records. Polling refreshes can replace the row
+  // under the same index, and an open dialog must keep showing the log the
+  // user selected instead of switching to the refreshed row.
+  useEffect(() => {
+    if (!open) {
+      setSnapshot(null)
+      return
+    }
+    setSnapshot(
+      (current) =>
+        current ?? {
+          failures: props.failures,
+          truncated: props.truncated,
+        }
+    )
+  }, [open, props.failures, props.truncated])
+
+  if (!open && props.failures.length === 0) return null
+
+  const failures = open
+    ? (snapshot?.failures ?? props.failures)
+    : props.failures
+  const truncated = open
+    ? (snapshot?.truncated ?? props.truncated)
+    : props.truncated
 
   return (
     <>
-      {!props.hideTrigger && (
+      {!props.hideTrigger && failures.length > 0 && (
         <Button
           variant='link'
           size='xs'
@@ -70,8 +98,8 @@ export function RetryHistoryDialog(props: RetryHistoryDialogProps) {
           onClick={() => setOpen(true)}
         >
           {props.triggerLabel ??
-            t('Retried {{count}} attempts', { count: props.failures.length })}
-          {props.truncated ? '…' : ''}
+            t('Retried {{count}} attempts', { count: failures.length })}
+          {truncated ? '…' : ''}
         </Button>
       )}
 
@@ -89,15 +117,15 @@ export function RetryHistoryDialog(props: RetryHistoryDialogProps) {
           </Button>
         }
       >
-        {props.truncated ? (
+        {truncated ? (
           <p className='text-muted-foreground text-xs'>
             {t('Only the first {{count}} attempts are kept.', {
-              count: props.failures.length,
+              count: failures.length,
             })}
           </p>
         ) : null}
 
-        <RetryHistoryTable failures={props.failures} isAdmin={props.isAdmin} />
+        <RetryHistoryTable failures={failures} isAdmin={props.isAdmin} />
       </Dialog>
     </>
   )

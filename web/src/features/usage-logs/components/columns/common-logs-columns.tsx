@@ -576,7 +576,7 @@ export function useCommonLogsColumns(
                     </div>
                   </TooltipContent>
                 </Tooltip>
-                {retryFailures.length > 0 && (
+                {(retryFailures.length > 0 || retryHistoryOpen) && (
                   <RetryHistoryDialog
                     failures={retryFailures}
                     truncated={other?.retry_failures_truncated}

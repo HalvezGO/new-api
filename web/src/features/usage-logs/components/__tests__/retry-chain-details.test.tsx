@@ -107,12 +107,16 @@ function ChannelCellHarness(props: { log: UsageLog }) {
   )
 }
 
-function renderCell(log: UsageLog) {
-  return render(
+function cellTree(log: UsageLog) {
+  return (
     <UsageLogsProvider>
       <ChannelCellHarness log={log} />
     </UsageLogsProvider>
   )
+}
+
+function renderCell(log: UsageLog) {
+  return render(cellTree(log))
 }
 
 test('the retry chain details link opens the retry history dialog', async () => {
@@ -126,6 +130,28 @@ test('the retry chain details link opens the retry history dialog', async () => 
   expect(dialog.getByText('Status Code')).toBeVisible()
   expect(dialog.getByText('upstream rejected the first attempt')).toBeVisible()
   expect(dialog.getByText('#21 (retry-channel)')).toBeVisible()
+})
+
+test('keeps the open retry history dialog on the selected log when the row refreshes without retries', async () => {
+  const user = userEvent.setup()
+  const { rerender } = renderCell(buildLog(true))
+
+  await user.click(screen.getByRole('button', { name: 'Retry Chain' }))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  expect(
+    within(await screen.findByRole('dialog')).getByText(
+      'upstream rejected the first attempt'
+    )
+  ).toBeVisible()
+
+  rerender(cellTree(buildLog(false)))
+
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByText('upstream rejected the first attempt')).toBeVisible()
+  expect(
+    dialog.getByText('upstream failed on the second attempt')
+  ).toBeVisible()
 })
 
 test('the retry chain hides the details link without retry records', async () => {
