@@ -39,6 +39,7 @@ const failures: RetryFailureEntry[] = Array.from(
     error_code: 'rate_limit_exceeded',
     reason: `upstream rejected attempt ${index}`,
     waited_ms: 1500,
+    started_at: 1_700_000_000 + index - 10,
     attempted_at: 1_700_000_000 + index,
   })
 )
@@ -55,7 +56,8 @@ describe('usage log retry history dialog', () => {
       'Error code': 'Error code',
       Channel: 'Channel',
       'API Key': 'API Key',
-      Time: 'Time',
+      'Retry time': 'Retry time',
+      'Failure time': 'Failure time',
       Waiting: 'Waiting',
       Reason: 'Reason',
       Close: 'Close',
@@ -172,7 +174,7 @@ describe('usage log retry history dialog', () => {
     ).toBeVisible()
   })
 
-  test('shows the attempted API key and attempt time to admins', async () => {
+  test('shows the attempted API key and all attempt times to admins', async () => {
     const user = userEvent.setup()
     render(<RetryHistoryDialog failures={failures.slice(0, 1)} isAdmin />)
 
@@ -181,7 +183,37 @@ describe('usage log retry history dialog', () => {
     const dialog = within(await screen.findByRole('dialog'))
     expect(dialog.getByText('API Key')).toBeVisible()
     expect(dialog.getByText('#0 · sk-1**********cdef')).toBeVisible()
-    expect(dialog.getByText('Time')).toBeVisible()
+    expect(dialog.getByText('Retry time')).toBeVisible()
+    expect(
+      dialog.getByText(formatTimestampToDate(failures[0].started_at ?? 0))
+    ).toBeVisible()
+    expect(dialog.getByText('Failure time')).toBeVisible()
+    expect(
+      dialog.getByText(formatTimestampToDate(failures[0].attempted_at ?? 0))
+    ).toBeVisible()
+  })
+
+  test('leaves the retry time empty for legacy retry records', async () => {
+    const user = userEvent.setup()
+    render(
+      <RetryHistoryDialog
+        failures={[
+          {
+            ...failures[0],
+            started_at: undefined,
+          },
+        ]}
+        isAdmin
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: /Retried 1 attempts/ }))
+
+    const dialog = within(await screen.findByRole('dialog'))
+    const row = dialog.getByText('upstream rejected attempt 0').closest('tr')
+    if (!row) throw new Error('The retry row must exist')
+
+    expect(within(row).getAllByText('-')).toHaveLength(1)
     expect(
       dialog.getByText(formatTimestampToDate(failures[0].attempted_at ?? 0))
     ).toBeVisible()
@@ -221,7 +253,7 @@ describe('usage log retry history dialog', () => {
     expect(dialog.queryByText(/internal-channel/)).toBeNull()
     expect(dialog.queryByText('API Key')).toBeNull()
     expect(dialog.queryByText(/sk-1\*+cdef/)).toBeNull()
-    expect(dialog.getByText('Time')).toBeVisible()
+    expect(dialog.getByText('Failure time')).toBeVisible()
     expect(dialog.getByText('upstream rejected attempt 0')).toBeVisible()
   })
 

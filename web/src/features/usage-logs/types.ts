@@ -219,7 +219,9 @@ export interface RetryFailureEntry {
   error_code?: string
   reason: string
   waited_ms: number
-  /** Unix seconds when this attempt failed. */
+  /** Unix seconds when this attempt started. Missing on older records. */
+  started_at?: number
+  /** Unix seconds when this attempt returned its error. */
   attempted_at?: number
 }
 

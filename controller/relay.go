@@ -239,6 +239,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		relayInfo.PerformanceBusinessRejection = false
 		relayInfo.PerformanceOutputTokens = 0
 		relayInfo.RetryIndex = retryParam.GetRetry()
+		relayInfo.ResetAttemptTiming()
 		channel, channelErr := getChannel(c, relayInfo, retryParam)
 		if channelErr != nil {
 			logger.LogError(c, channelErr.Error())
@@ -826,6 +827,7 @@ func executeTaskSubmissionWith(
 
 	for ; retryParam.GetRetry() <= retryLimit; retryParam.IncreaseRetry() {
 		relayInfo.RetryIndex = retryParam.GetRetry()
+		relayInfo.ResetAttemptTiming()
 		relayInfo.RuntimeHeadersOverride = nil
 		relayInfo.UseRuntimeHeadersOverride = false
 

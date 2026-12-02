@@ -183,18 +183,16 @@ function RetryHistoryTable(props: {
         ),
       },
       {
+        id: 'started_at',
+        header: t('Retry time'),
+        cell: ({ row }) => <AttemptTimestamp value={row.original.started_at} />,
+      },
+      {
         id: 'attempted_at',
-        header: t('Time'),
-        cell: ({ row }) => {
-          const attemptedAt = row.original.attempted_at
-          return attemptedAt ? (
-            <span className='font-mono text-xs tabular-nums'>
-              {formatTimestampToDate(attemptedAt)}
-            </span>
-          ) : (
-            <span className='text-muted-foreground'>-</span>
-          )
-        },
+        header: t('Failure time'),
+        cell: ({ row }) => (
+          <AttemptTimestamp value={row.original.attempted_at} />
+        ),
       },
       ...adminColumns,
       {
@@ -267,6 +265,7 @@ function RetryHistoryTable(props: {
           <colgroup>
             <col className='w-14' />
             <col className='w-40' />
+            <col className='w-40' />
             {props.isAdmin ? <col className='w-48' /> : null}
             {props.isAdmin ? <col className='w-44' /> : null}
             <col className='w-24' />
@@ -280,6 +279,16 @@ function RetryHistoryTable(props: {
       />
       <DataTablePagination table={table} compact={isMobile} />
     </div>
+  )
+}
+
+function AttemptTimestamp(props: { value?: number }) {
+  return props.value ? (
+    <span className='font-mono text-xs tabular-nums'>
+      {formatTimestampToDate(props.value)}
+    </span>
+  ) : (
+    <span className='text-muted-foreground'>-</span>
   )
 }
 

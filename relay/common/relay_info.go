@@ -91,12 +91,16 @@ type RetryFailureRecord struct {
 	// single-key channel or when the failing attempt did not use a key.
 	KeyIndex *int `json:"key_index,omitempty"`
 	// KeyMasked identifies the key without exposing it; admin-only.
-	KeyMasked   string `json:"key_masked,omitempty"`
-	StatusCode  int    `json:"status_code"`
-	ErrorCode   string `json:"error_code"`
-	Reason      string `json:"reason"`
-	WaitedMs    int    `json:"waited_ms"`
-	AttemptedAt int64  `json:"attempted_at"`
+	KeyMasked  string `json:"key_masked,omitempty"`
+	StatusCode int    `json:"status_code"`
+	ErrorCode  string `json:"error_code"`
+	Reason     string `json:"reason"`
+	WaitedMs   int    `json:"waited_ms"`
+	// StartedAt is when this attempt began; zero for records written before
+	// the field existed.
+	StartedAt int64 `json:"started_at,omitempty"`
+	// AttemptedAt is when the failed attempt returned its error.
+	AttemptedAt int64 `json:"attempted_at"`
 }
 
 type TokenCountMeta struct {
@@ -114,7 +118,10 @@ type RelayInfo struct {
 	TokenUnlimited    bool
 	StartTime         time.Time
 	FirstResponseTime time.Time
-	isFirstResponse   bool
+	// AttemptStartedAt is the start of the current upstream attempt. Retry
+	// history compares it with the failure time.
+	AttemptStartedAt time.Time
+	isFirstResponse  bool
 	// OnFirstResponse runs once when the first upstream response arrives. The
 	// relay pipeline uses it to surface the first-token latency on the pending
 	// consume-log row while the request is still streaming.
@@ -1073,6 +1080,11 @@ func (info *RelayInfo) SetFirstResponseTime() {
 			info.OnFirstResponse()
 		}
 	}
+}
+
+// ResetAttemptTiming starts a new upstream attempt and records its start time.
+func (info *RelayInfo) ResetAttemptTiming() {
+	info.AttemptStartedAt = time.Now()
 }
 
 func (info *RelayInfo) HasSendResponse() bool {

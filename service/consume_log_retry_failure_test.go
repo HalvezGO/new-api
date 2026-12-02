@@ -33,6 +33,7 @@ func TestAppendRetryFailureRecordFields(t *testing.T) {
 	}
 	relayInfo.RetryIndex = 2
 	relayInfo.LastRetryWaitMs = 1500
+	relayInfo.AttemptStartedAt = time.Unix(1_700_000_000, 0)
 
 	err := types.NewErrorWithStatusCode(
 		errors.New("upstream returned status 503: service unavailable"),
@@ -61,6 +62,7 @@ func TestAppendRetryFailureRecordFields(t *testing.T) {
 	assert.NotEmpty(t, record.ErrorCode)
 	assert.Contains(t, record.Reason, "503")
 	assert.Equal(t, 1500, record.WaitedMs)
+	assert.Equal(t, int64(1_700_000_000), record.StartedAt)
 	assert.GreaterOrEqual(t, record.AttemptedAt, before)
 }
 
