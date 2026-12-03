@@ -556,6 +556,7 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 		Quota:            quota,
 		Content:          []*common.Message{common.NewMessage("Model test")},
 		UseTimeSeconds:   int(consumedTime),
+		UseTimeMs:        milliseconds,
 		IsStream:         info.IsStream,
 		Group:            info.UsingGroup,
 		Other:            other,

@@ -109,11 +109,23 @@ describe('usage log CSV export', () => {
       '1906',
       '15',
       '$0.5',
-      '3s',
+      '3.0s',
       '203.0.113.9',
       'req-1',
       '',
     ])
+  })
+
+  test('prefers the millisecond duration in the exported timing cell', async () => {
+    const t = await chineseTranslator()
+    const header = getLogCsvHeader(false, t)
+    const row = getLogCsvRow(
+      { ...consumeLog, use_time: 0, use_time_ms: 900 },
+      false,
+      t
+    )
+
+    expect(row[header.indexOf('Duration')]).toBe('0.9s')
   })
 
   test('cache write cell counts OpenAI 12-hour writes once as part of the total', async () => {

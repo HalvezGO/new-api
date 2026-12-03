@@ -41,7 +41,8 @@ func pendingParams() RecordConsumeLogParams {
 		IsStream:         false,
 		Group:            "default",
 		ChannelId:        0,
-		UseTimeSeconds:   999, // must be forced to 0 for pending rows
+		UseTimeSeconds:   999,    // must be forced to 0 for pending rows
+		UseTimeMs:        999999, // must be forced to 0 for pending rows
 		Quota:            999,
 		PromptTokens:     999,
 		CompletionTokens: 999,
@@ -66,6 +67,7 @@ func TestRecordPendingConsumeLogDefaults(t *testing.T) {
 	assert.Equal(t, 0, reloaded.PromptTokens)
 	assert.Equal(t, 0, reloaded.CompletionTokens)
 	assert.Equal(t, 0, reloaded.UseTime)
+	assert.Equal(t, int64(0), reloaded.UseTimeMs)
 	assert.Equal(t, LogTypeConsume, reloaded.Type)
 	assert.Equal(t, "test-model", reloaded.ModelName)
 	assert.Contains(t, reloaded.Other, "\"in_progress\":true")
@@ -147,7 +149,7 @@ func TestUpdateConsumeLogFailedCapturesUpstreamRequestId(t *testing.T) {
 	require.NoError(t, err)
 
 	c.Set(common.UpstreamRequestIdKey, "upstream-failed-abc")
-	updated, err := UpdateConsumeLogFailed(c, id, 3, 0, NewLogOther())
+	updated, err := UpdateConsumeLogFailed(c, id, 3, 3456, 0, NewLogOther())
 	require.NoError(t, err)
 	require.True(t, updated)
 
@@ -171,6 +173,7 @@ func TestUpdateConsumeLogFinalGuard(t *testing.T) {
 		TokenId:          1,
 		Quota:            500,
 		UseTimeSeconds:   3,
+		UseTimeMs:        3456,
 		IsStream:         true,
 		Group:            "default",
 	}
@@ -185,6 +188,7 @@ func TestUpdateConsumeLogFinalGuard(t *testing.T) {
 	assert.Equal(t, 100, reloaded.PromptTokens)
 	assert.Equal(t, 50, reloaded.CompletionTokens)
 	assert.Equal(t, 3, reloaded.UseTime)
+	assert.Equal(t, int64(3456), reloaded.UseTimeMs)
 	assert.Equal(t, 7, reloaded.ChannelId)
 
 	// A second finalize (both success and failure paths raced) must be a no-op.
@@ -210,7 +214,7 @@ func TestUpdateConsumeLogFailedKeepsTokensZero(t *testing.T) {
 	id, err := RecordPendingConsumeLog(testGinContext(), 1, pendingParams())
 	require.NoError(t, err)
 
-	updated, err := UpdateConsumeLogFailed(testGinContext(), id, 12, 7, testLogOther(map[string]any{
+	updated, err := UpdateConsumeLogFailed(testGinContext(), id, 12, 12345, 7, testLogOther(map[string]any{
 		"failure_reason": "upstream 429",
 	}))
 	require.NoError(t, err)
@@ -220,6 +224,7 @@ func TestUpdateConsumeLogFailedKeepsTokensZero(t *testing.T) {
 	require.NoError(t, LOG_DB.First(&reloaded, id).Error)
 	assert.EqualValues(t, LogStatusFailed, reloaded.Status)
 	assert.Equal(t, 12, reloaded.UseTime)
+	assert.Equal(t, int64(12345), reloaded.UseTimeMs)
 	assert.Equal(t, 7, reloaded.ChannelId)
 	assert.Equal(t, 0, reloaded.Quota)
 	assert.Equal(t, 0, reloaded.PromptTokens)
@@ -252,7 +257,7 @@ func TestSweepStaleInProgressLogsOnlyStalePending(t *testing.T) {
 
 	failed, err := RecordPendingConsumeLog(testGinContext(), 4, pendingParams())
 	require.NoError(t, err)
-	updated, err = UpdateConsumeLogFailed(testGinContext(), failed, 1, 0, nil)
+	updated, err = UpdateConsumeLogFailed(testGinContext(), failed, 1, 1000, 0, nil)
 	require.NoError(t, err)
 	require.True(t, updated)
 	require.NoError(t, LOG_DB.Model(&Log{}).Where("id = ?", failed).

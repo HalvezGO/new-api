@@ -170,12 +170,15 @@ func MarkConsumeLogFailed(c *gin.Context, relayInfo *relaycommon.RelayInfo, err 
 
 	startTime := common.GetContextKeyTime(c, constant.ContextKeyRequestStartTime)
 	useTimeSeconds := 0
+	var useTimeMs int64
 	if !startTime.IsZero() {
-		useTimeSeconds = int(time.Since(startTime).Seconds())
+		elapsed := time.Since(startTime)
+		useTimeSeconds = int(elapsed.Seconds())
+		useTimeMs = elapsed.Milliseconds()
 	}
 	// A failure can land before any channel is selected, so ChannelMeta may
 	// still be nil here; the accessor returns 0 instead of panicking.
-	if _, updateErr := model.UpdateConsumeLogFailed(c, relayInfo.ConsumeLogId, useTimeSeconds, relayInfo.GetChannelID(), buildFailedLogOther(c, relayInfo, err)); updateErr != nil {
+	if _, updateErr := model.UpdateConsumeLogFailed(c, relayInfo.ConsumeLogId, useTimeSeconds, useTimeMs, relayInfo.GetChannelID(), buildFailedLogOther(c, relayInfo, err)); updateErr != nil {
 		common.SysLog("mark pending consume log failed: " + updateErr.Error())
 	}
 }

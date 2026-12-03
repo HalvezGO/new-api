@@ -240,6 +240,19 @@ export function getThroughputColor(
 }
 
 /**
+ * Effective request duration in seconds. New logs carry millisecond precision;
+ * older rows fall back to the integer-second field.
+ */
+export function getEffectiveUseTimeSeconds(
+  log: Pick<UsageLog, 'use_time' | 'use_time_ms'>
+): number {
+  if (log.use_time_ms != null && log.use_time_ms > 0) {
+    return log.use_time_ms / 1000
+  }
+  return log.use_time > 0 ? log.use_time : 0
+}
+
+/**
  * Average output throughput over the whole request, including the wait for
  * the first token. This is the base TPS shown in the usage log list.
  */

@@ -68,6 +68,7 @@ type Log struct {
 	PromptTokens      int    `json:"prompt_tokens" gorm:"default:0"`
 	CompletionTokens  int    `json:"completion_tokens" gorm:"default:0"`
 	UseTime           int    `json:"use_time" gorm:"default:0"`
+	UseTimeMs         int64  `json:"use_time_ms" gorm:"default:0"`
 	IsStream          bool   `json:"is_stream"`
 	ChannelId         int    `json:"channel" gorm:"index"`
 	ChannelName       string `json:"channel_name" gorm:"->"`
@@ -286,7 +287,7 @@ func RecordTopupLog(userId int, content *common.Message, callerIp string, paymen
 	}
 }
 
-func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int,
+func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int, useTimeMs int64,
 	isStream bool, group string, other *LogOther) {
 	logger.LogInfo(c, common.LogText("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
 	username := c.GetString("username")
@@ -314,6 +315,7 @@ func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string,
 		ChannelId:        channelId,
 		TokenId:          tokenId,
 		UseTime:          useTimeSeconds,
+		UseTimeMs:        useTimeMs,
 		IsStream:         isStream,
 		Group:            group,
 		Ip: func() string {
@@ -342,6 +344,7 @@ type RecordConsumeLogParams struct {
 	Content          []*common.Message `json:"content"`
 	TokenId          int               `json:"token_id"`
 	UseTimeSeconds   int               `json:"use_time_seconds"`
+	UseTimeMs        int64             `json:"use_time_ms"`
 	IsStream         bool              `json:"is_stream"`
 	Group            string            `json:"group"`
 	Other            *LogOther         `json:"other"`
@@ -390,6 +393,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		ChannelId:        params.ChannelId,
 		TokenId:          params.TokenId,
 		UseTime:          params.UseTimeSeconds,
+		UseTimeMs:        params.UseTimeMs,
 		IsStream:         params.IsStream,
 		Group:            params.Group,
 		Ip: func() string {
@@ -474,6 +478,7 @@ func RecordPendingConsumeLog(c *gin.Context, userId int, params RecordConsumeLog
 		CompletionTokens: 0,
 		Quota:            0,
 		UseTime:          0,
+		UseTimeMs:        0,
 		Ip: func() string {
 			if needRecordIp {
 				return c.ClientIP()
@@ -514,6 +519,7 @@ func UpdateConsumeLogFinal(c *gin.Context, userId int, id int, params RecordCons
 		"completion_tokens": params.CompletionTokens,
 		"quota":             params.Quota,
 		"use_time":          params.UseTimeSeconds,
+		"use_time_ms":       params.UseTimeMs,
 		"is_stream":         params.IsStream,
 		"other":             other.JSONString(),
 		// The upstream id is only known after the request reached the upstream,
@@ -546,12 +552,13 @@ func exportCreatedAt(params RecordConsumeLogParams) int64 {
 
 // UpdateConsumeLogFailed finalizes a pending row as failed. Tokens and quota stay
 // zero; only lifecycle/ownership fields and other are written.
-func UpdateConsumeLogFailed(c *gin.Context, id int, useTimeSeconds int, channelId int, other *LogOther) (bool, error) {
+func UpdateConsumeLogFailed(c *gin.Context, id int, useTimeSeconds int, useTimeMs int64, channelId int, other *LogOther) (bool, error) {
 	updates := map[string]any{
-		"status":     LogStatusFailed,
-		"use_time":   useTimeSeconds,
-		"channel_id": channelId,
-		"other":      other.JSONString(),
+		"status":      LogStatusFailed,
+		"use_time":    useTimeSeconds,
+		"use_time_ms": useTimeMs,
+		"channel_id":  channelId,
+		"other":       other.JSONString(),
 		// Failures can happen after the upstream was reached, so the identifier
 		// is picked up here too (it is set after the pending row was written).
 		"upstream_request_id": c.GetString(common.UpstreamRequestIdKey),

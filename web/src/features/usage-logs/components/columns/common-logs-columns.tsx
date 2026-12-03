@@ -59,6 +59,7 @@ import type { UsageLog } from '../../data/schema'
 import {
   formatModelName,
   decodeBillingExprB64,
+  getEffectiveUseTimeSeconds,
   getTieredBillingSummary,
   getTokensPerSecond,
   getTokensPerSecondAfterFirstToken,
@@ -747,7 +748,7 @@ export function useCommonLogsColumns(
           const log = row.original
           if (!isTimingLogType(log.type)) return null
 
-          const useTime = row.getValue('use_time') as number
+          const useTime = getEffectiveUseTimeSeconds(log)
           const other = parseLogOther(log.other)
           const tokensPerSecond = getTokensPerSecond(
             log.completion_tokens,
@@ -849,7 +850,7 @@ export function useCommonLogsColumns(
           const log = row.original
           if (!isTimingLogType(log.type)) return null
 
-          const useTime = row.getValue('use_time') as number
+          const useTime = getEffectiveUseTimeSeconds(log)
           const other = parseLogOther(log.other)
 
           return (

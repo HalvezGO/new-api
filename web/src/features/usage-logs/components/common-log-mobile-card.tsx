@@ -34,6 +34,7 @@ import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 import type { UsageLog } from '../data/schema'
 import {
   formatModelName,
+  getEffectiveUseTimeSeconds,
   getTokensPerSecond,
   getTokensPerSecondAfterFirstToken,
   isClientGoneLog,
@@ -74,6 +75,7 @@ export function CommonLogMobileCard<TData>(props: {
   const [selectedField, setSelectedField] = useState<FieldName | null>(null)
   const log = props.log
   const other = parseLogOther(log.other)
+  const useTime = getEffectiveUseTimeSeconds(log)
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
   const model = formatModelName(log)
@@ -204,11 +206,11 @@ export function CommonLogMobileCard<TData>(props: {
                   isSyncTask={other?.task_sync === true}
                   tokensPerSecond={getTokensPerSecond(
                     log.completion_tokens,
-                    log.use_time
+                    useTime
                   )}
                   tokensPerSecondAfterFirstToken={getTokensPerSecondAfterFirstToken(
                     log.completion_tokens,
-                    log.use_time,
+                    useTime,
                     other?.frt
                   )}
                   status={log.status}
@@ -219,7 +221,7 @@ export function CommonLogMobileCard<TData>(props: {
               )}
               {props.cells.has('use_time') && (
                 <TimingMetricsCell
-                  useTimeSec={log.use_time}
+                  useTimeSec={useTime}
                   completionTokens={log.completion_tokens}
                   frtMs={other?.frt}
                   isStream={log.is_stream}

@@ -112,6 +112,8 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 	if startTime.IsZero() {
 		startTime = time.Now()
 	}
-	useTimeSeconds := int(time.Since(startTime).Seconds())
-	model.RecordErrorLog(c, userId, channelId, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(common.UpstreamAddresses(c)...), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
+	elapsed := time.Since(startTime)
+	useTimeSeconds := int(elapsed.Seconds())
+	useTimeMs := elapsed.Milliseconds()
+	model.RecordErrorLog(c, userId, channelId, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(common.UpstreamAddresses(c)...), tokenId, useTimeSeconds, useTimeMs, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
 }

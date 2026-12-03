@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { describe, expect, test } from 'vitest'
 
 import {
+  getEffectiveUseTimeSeconds,
   getTokensPerSecond,
   getTokensPerSecondAfterFirstToken,
 } from '../format'
@@ -53,5 +54,27 @@ describe('usage log throughput', () => {
     expect(getTokensPerSecondAfterFirstToken(289, 35, 35000)).toBeNull()
     expect(getTokensPerSecondAfterFirstToken(289, 35, 40000)).toBeNull()
     expect(getTokensPerSecondAfterFirstToken(0, 35, 33700)).toBeNull()
+  })
+
+  test('prefers millisecond duration and falls back to whole seconds', () => {
+    expect(
+      getEffectiveUseTimeSeconds({ use_time: 0, use_time_ms: 900 })
+    ).toBeCloseTo(0.9, 3)
+    expect(
+      getEffectiveUseTimeSeconds({ use_time: 12, use_time_ms: 12345 })
+    ).toBeCloseTo(12.345, 3)
+    expect(getEffectiveUseTimeSeconds({ use_time: 12 })).toBe(12)
+  })
+
+  test('computes both TPS values from the effective duration', () => {
+    const useTime = getEffectiveUseTimeSeconds({
+      use_time: 0,
+      use_time_ms: 900,
+    })
+    expect(getTokensPerSecond(74, useTime)).toBeCloseTo(82.222, 3)
+    expect(getTokensPerSecondAfterFirstToken(74, useTime, 500)).toBeCloseTo(
+      185,
+      3
+    )
   })
 })
