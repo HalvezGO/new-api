@@ -89,18 +89,20 @@ function usePendingElapsedSeconds(
   createdAt: number | undefined,
   enabled: boolean
 ): number | null {
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [, setTick] = useState(0)
   useEffect(() => {
     if (!enabled) {
       return
     }
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
+    const timer = window.setInterval(() => setTick((value) => value + 1), 1000)
     return () => window.clearInterval(timer)
   }, [enabled])
   if (!enabled || createdAt == null || createdAt <= 0) {
     return null
   }
-  return Math.max(0, Math.floor(nowMs / 1000) - createdAt)
+  // Read the clock during render so a reused cell cannot keep a stale time
+  // from the row that previously occupied its position.
+  return Math.max(0, Math.floor(Date.now() / 1000) - createdAt)
 }
 
 export function TimingMetricsCell(props: TimingMetricsCellProps) {

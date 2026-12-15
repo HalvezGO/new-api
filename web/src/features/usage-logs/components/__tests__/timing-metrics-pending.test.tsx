@@ -73,6 +73,32 @@ describe('usage log in-progress timing display', () => {
     expect(screen.getByText('14.0s')).toBeInTheDocument()
   })
 
+  test('uses the new row start time when a pending row replaces a completed row', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-20T10:00:00Z'))
+
+    const { rerender } = render(
+      <TimingMetricsCell useTimeSec={3} completionTokens={10} isStream />
+    )
+
+    act(() => {
+      vi.advanceTimersByTime(6000)
+    })
+
+    const createdAt = Math.floor(Date.now() / 1000) - 6
+    rerender(
+      <TimingMetricsCell
+        useTimeSec={0}
+        completionTokens={0}
+        isStream
+        isPending
+        createdAt={createdAt}
+      />
+    )
+
+    expect(screen.getByText('6.0s')).toBeInTheDocument()
+  })
+
   test('keeps the settled values once the row completes', () => {
     render(
       <TimingMetricsCell

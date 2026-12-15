@@ -252,6 +252,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       viewAccess
     ),
     pagination,
+    getRowId: (row) => String((row as { id: number }).id),
     enableRowSelection: false,
     onPaginationChange,
     onColumnFiltersChange,
