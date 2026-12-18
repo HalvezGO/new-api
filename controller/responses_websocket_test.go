@@ -512,7 +512,9 @@ func readResponsesWSTestEvent(t *testing.T, client *websocket.Conn) map[string]a
 func assertResponsesWSAccounting(t *testing.T, fixture *responsesWSBillingTest, expectedQuotas []int) {
 	t.Helper()
 	var logs []model.Log
-	require.NoError(t, model.LOG_DB.Where("type = ?", model.LogTypeConsume).Order("id").Find(&logs).Error)
+	// Failed attempts keep a failed consume row under in-progress logging; only
+	// finalized/completed rows carry the charged quotas being accounted here.
+	require.NoError(t, model.LOG_DB.Where("type = ? AND status = ?", model.LogTypeConsume, model.LogStatusCompleted).Order("id").Find(&logs).Error)
 	require.Len(t, logs, len(expectedQuotas))
 	var charged int
 	for index, quota := range expectedQuotas {

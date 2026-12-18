@@ -18,11 +18,17 @@ func TestParseLogStatusQuery(t *testing.T) {
 		return c
 	}
 
-	// An absent or malformed value must mean "no filter" (-1); only 0 would hide
+	// An absent or malformed value must mean "no filter" (nil); only 0 would hide
 	// every in-progress row from the default "all" view.
-	assert.Equal(t, -1, parseLogStatusQuery(newContext("")))
-	assert.Equal(t, -1, parseLogStatusQuery(newContext("status=abc")))
-	assert.Equal(t, -1, parseLogStatusQuery(newContext("status=-1")))
-	assert.Equal(t, 1, parseLogStatusQuery(newContext("status=1")))
-	assert.Equal(t, 2, parseLogStatusQuery(newContext("status=2")))
+	assert.Nil(t, parseLogStatusQuery(newContext("")))
+	assert.Nil(t, parseLogStatusQuery(newContext("status=abc")))
+	assert.Nil(t, parseLogStatusQuery(newContext("status=-1")))
+	status := parseLogStatusQuery(newContext("status=1"))
+	if assert.NotNil(t, status) {
+		assert.Equal(t, 1, *status)
+	}
+	status = parseLogStatusQuery(newContext("status=2"))
+	if assert.NotNil(t, status) {
+		assert.Equal(t, 2, *status)
+	}
 }
