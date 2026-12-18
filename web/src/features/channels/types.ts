@@ -135,6 +135,7 @@ export interface ChannelSettings {
     }
   >
   tls_insecure_skip_verify?: boolean
+  no_charge_empty_failure?: boolean
 }
 
 export interface ChannelOtherSettings {
