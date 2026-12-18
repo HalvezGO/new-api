@@ -18,8 +18,9 @@ func TestNewTaskAPIRequestDetachesClientCancellation(t *testing.T) {
 	requestContext, cancel := context.WithCancel(context.Background())
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil).WithContext(requestContext)
 
-	upstream, err := newTaskAPIRequest(c, "https://provider.example/tasks", nil)
+	upstream, release, err := newTaskAPIRequest(c, "https://provider.example/tasks", nil)
 	require.NoError(t, err)
+	defer release()
 	cancel()
 
 	// A task submission may already be creating upstream work; a client

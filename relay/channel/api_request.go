@@ -632,7 +632,7 @@ func DoTaskApiRequest(a TaskAdaptor, c *gin.Context, info *common.RelayInfo, req
 	if err != nil {
 		return nil, err
 	}
-	req, err := newTaskAPIRequest(c, fullRequestURL, requestBody)
+	req, release, err := newTaskAPIRequest(c, fullRequestURL, requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("new request failed: %w", err)
 	}
@@ -648,27 +648,63 @@ func DoTaskApiRequest(a TaskAdaptor, c *gin.Context, info *common.RelayInfo, req
 
 	err = a.BuildRequestHeader(c, req, info)
 	if err != nil {
+		release()
 		return nil, fmt.Errorf("setup request header failed: %w", err)
 	}
 	if err = ApplyHeaderOverride(info, c, req); err != nil {
+		release()
 		return nil, err
 	}
 	if err = signUpstreamRequest(a, c, info, req.Method, req.URL, req.Header); err != nil {
+		release()
 		return nil, err
 	}
 	// Deliberately not tied to the client context: a task submission that the
 	// upstream is already creating stays valid and visible to the caller in the
-	// task list, so a client disconnect must not abort it mid-flight.
+	// task list, so a client disconnect must not abort it mid-flight. A
+	// caller-supplied deadline still bounds the request.
 	resp, err := doRequest(c, req, info)
 	if err != nil {
+		release()
 		return nil, fmt.Errorf("do request failed: %w", err)
+	}
+	if resp.Body == nil {
+		release()
+	} else {
+		resp.Body = taskResponseBody{ReadCloser: resp.Body, release: release}
 	}
 	return resp, nil
 }
 
-func newTaskAPIRequest(c *gin.Context, fullRequestURL string, requestBody io.Reader) (*http.Request, error) {
+// newTaskAPIRequest builds a task submission request that ignores client
+// disconnects while preserving request values and any caller-supplied deadline.
+// The returned release func stops the deadline timer and must be called once the
+// response body is closed (or the request fails).
+func newTaskAPIRequest(c *gin.Context, fullRequestURL string, requestBody io.Reader) (*http.Request, context.CancelFunc, error) {
 	if c == nil || c.Request == nil {
-		return nil, errors.New("task client request is missing")
+		return nil, nil, errors.New("task client request is missing")
 	}
-	return http.NewRequestWithContext(context.WithoutCancel(c.Request.Context()), c.Request.Method, fullRequestURL, requestBody)
+	parent := c.Request.Context()
+	ctx := context.WithoutCancel(parent)
+	release := context.CancelFunc(func() {})
+	if deadline, ok := parent.Deadline(); ok {
+		ctx, release = context.WithDeadline(ctx, deadline)
+	}
+	req, err := http.NewRequestWithContext(ctx, c.Request.Method, fullRequestURL, requestBody)
+	if err != nil {
+		release()
+		return nil, nil, err
+	}
+	return req, release, nil
+}
+
+type taskResponseBody struct {
+	io.ReadCloser
+	release context.CancelFunc
+}
+
+func (b taskResponseBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.release()
+	return err
 }
