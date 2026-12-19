@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -84,6 +85,7 @@ func GetAllLogs(c *gin.Context) {
 	}
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
+	pageInfo.ServerTimeMs = time.Now().UnixMilli()
 	common.ApiSuccess(c, pageInfo)
 	return
 }
@@ -106,6 +108,7 @@ func GetUserLogs(c *gin.Context) {
 	}
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
+	pageInfo.ServerTimeMs = time.Now().UnixMilli()
 	common.ApiSuccess(c, pageInfo)
 	return
 }

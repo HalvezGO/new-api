@@ -335,6 +335,8 @@ export interface LogOtherData {
   audio_ratio?: number
   audio_completion_ratio?: number
   frt?: number
+  /** Request start time in Unix milliseconds for pending rows. */
+  started_at_ms?: number
   /**
    * Per-attempt failure summaries folded into this request's row when the
    * in-progress consume log is enabled (see relaycommon.RetryFailureRecord).
@@ -589,6 +591,8 @@ export interface GetLogsResponse {
     total: number
     page: number
     page_size: number
+    /** Server clock at response time, for clock-skew-safe live timers. */
+    server_time_ms?: number
   }
 }
 

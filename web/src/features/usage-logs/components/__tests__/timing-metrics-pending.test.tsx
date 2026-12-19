@@ -20,6 +20,7 @@ import { act, render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 
+import { resetServerClock, syncServerClock } from '../../lib/server-clock'
 import { TimingMetricsCell } from '../timing-metrics-cell'
 
 describe('usage log in-progress timing display', () => {
@@ -33,6 +34,7 @@ describe('usage log in-progress timing display', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    resetServerClock()
   })
 
   test('shows the first-token latency as soon as it is known for a pending row', () => {
@@ -71,6 +73,54 @@ describe('usage log in-progress timing display', () => {
     })
 
     expect(screen.getByText('14.0s')).toBeInTheDocument()
+  })
+
+  test('uses the server-aligned clock and millisecond request start', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-20T10:00:00Z'))
+    const clientNow = Date.now()
+    const skewMs = 5000
+    syncServerClock(clientNow + skewMs, clientNow)
+    const startedAtMs = clientNow + skewMs - 12000
+
+    render(
+      <TimingMetricsCell
+        useTimeSec={0}
+        completionTokens={0}
+        frtMs={1400}
+        isStream
+        isPending
+        createdAt={Math.floor(startedAtMs / 1000)}
+        startedAtMs={startedAtMs}
+      />
+    )
+
+    expect(screen.getByText('12.0s')).toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+
+    expect(screen.getByText('13.0s')).toBeInTheDocument()
+  })
+
+  test('does not show a pending duration shorter than the first-token latency', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-20T10:00:00Z'))
+    const createdAt = Math.floor(Date.now() / 1000)
+
+    render(
+      <TimingMetricsCell
+        useTimeSec={0}
+        completionTokens={0}
+        frtMs={1400}
+        isStream
+        isPending
+        createdAt={createdAt}
+      />
+    )
+
+    expect(screen.getAllByText('1.4s')).toHaveLength(2)
   })
 
   test('uses the new row start time when a pending row replaces a completed row', () => {

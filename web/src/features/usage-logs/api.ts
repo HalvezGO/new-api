@@ -21,6 +21,7 @@ import { createServerError } from '@/lib/server-error-message'
 
 import type { UsageLog } from './data/schema'
 import { buildQueryParams } from './lib/query-params'
+import { syncServerClock } from './lib/server-clock'
 import { parseTaskArtifactsResponse } from './lib/task-artifacts'
 import type {
   GetLogsParams,
@@ -54,6 +55,11 @@ async function fetchLogs<T>(
   })
   const path = buildApiPath(endpoint, isAdmin)
   const res = await api.get(`${path}?${queryParams}`)
+  const payload = res.data as GetLogsResponse | undefined
+  const serverTimeMs = payload?.data?.server_time_ms
+  if (typeof serverTimeMs === 'number') {
+    syncServerClock(serverTimeMs)
+  }
   return res.data
 }
 

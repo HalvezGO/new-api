@@ -12,6 +12,9 @@ type PageInfo struct {
 
 	Total int `json:"total"` // 总条数，后设置
 	Items any `json:"items"` // 数据，后设置
+	// ServerTimeMs lets clients measure live pending durations against the
+	// server's clock instead of the browser clock. Only set where needed.
+	ServerTimeMs int64 `json:"server_time_ms,omitempty"`
 }
 
 func (p *PageInfo) GetStartIdx() int {

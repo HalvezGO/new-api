@@ -36,6 +36,9 @@ func TestPendingConsumeLogUsesRequestStartAsCreatedAt(t *testing.T) {
 	var reloaded model.Log
 	require.NoError(t, model.DB.First(&reloaded, id).Error)
 	assert.Equal(t, relayInfo.StartTime.Unix(), reloaded.CreatedAt)
+	var other map[string]interface{}
+	require.NoError(t, common.UnmarshalJsonStr(reloaded.Other, &other))
+	assert.EqualValues(t, relayInfo.StartTime.UnixMilli(), other["started_at_ms"])
 }
 
 // While a stream is still running, the first-token latency lands on the pending

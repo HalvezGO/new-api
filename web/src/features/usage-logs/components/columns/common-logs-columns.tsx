@@ -861,6 +861,7 @@ export function useCommonLogsColumns(
               isStream={log.is_stream}
               isPending={log.status === 1}
               createdAt={log.created_at}
+              startedAtMs={other?.started_at_ms}
             />
           )
         },

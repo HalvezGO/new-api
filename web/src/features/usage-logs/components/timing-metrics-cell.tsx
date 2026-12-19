@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { CircleAlert } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -35,6 +35,7 @@ import { formatUseTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { getFirstResponseTimeColor, getResponseTimeColor } from '../lib/format'
+import { getServerNowMs, subscribeServerClock } from '../lib/server-clock'
 import type { LogOtherData } from '../types'
 
 /**
@@ -66,6 +67,8 @@ interface TimingMetricsCellProps {
    * from it so the row shows how long the request has been running.
    */
   createdAt?: number
+  /** Request start time in Unix milliseconds for pending rows. */
+  startedAtMs?: number
   className?: string
   /**
    * Compact layout for the mobile card: labels flow horizontally instead of
@@ -81,35 +84,77 @@ interface TimingMetricsCellProps {
   indicator?: 'bar' | 'dot'
 }
 
+const PENDING_CLOCK_TICK_MS = 250
+const pendingClockListeners = new Set<() => void>()
+let pendingClockTimer: number | undefined
+
+function subscribePendingClock(listener: () => void) {
+  pendingClockListeners.add(listener)
+  const unsubscribeServer = subscribeServerClock(listener)
+  if (pendingClockTimer === undefined) {
+    pendingClockTimer = window.setInterval(() => {
+      for (const notify of pendingClockListeners) {
+        notify()
+      }
+    }, PENDING_CLOCK_TICK_MS)
+  }
+  return () => {
+    unsubscribeServer()
+    pendingClockListeners.delete(listener)
+    if (pendingClockListeners.size === 0 && pendingClockTimer !== undefined) {
+      window.clearInterval(pendingClockTimer)
+      pendingClockTimer = undefined
+    }
+  }
+}
+
+function subscribeNothing() {
+  return () => {}
+}
+
+function getCurrentClockMs() {
+  return (
+    Math.floor(getServerNowMs() / PENDING_CLOCK_TICK_MS) * PENDING_CLOCK_TICK_MS
+  )
+}
+
 /**
- * Ticks once a second while a request is in flight so its duration label keeps
- * counting instead of freezing on a placeholder.
+ * Ticks while a request is in flight so its duration label keeps counting
+ * instead of freezing on a placeholder. Pending rows share one ticker and use
+ * the server-aligned clock plus the request-start millisecond anchor, matching
+ * the settled duration's time base.
  */
 function usePendingElapsedSeconds(
   createdAt: number | undefined,
+  startedAtMs: number | undefined,
   enabled: boolean
 ): number | null {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    if (!enabled) {
-      return
-    }
-    const timer = window.setInterval(() => setTick((value) => value + 1), 1000)
-    return () => window.clearInterval(timer)
-  }, [enabled])
-  if (!enabled || createdAt == null || createdAt <= 0) {
+  const nowMs = useSyncExternalStore(
+    enabled ? subscribePendingClock : subscribeNothing,
+    getCurrentClockMs,
+    getCurrentClockMs
+  )
+  if (!enabled) {
     return null
   }
-  // Read the clock during render so a reused cell cannot keep a stale time
-  // from the row that previously occupied its position.
-  return Math.max(0, Math.floor(Date.now() / 1000) - createdAt)
+  if (startedAtMs != null && startedAtMs > 0) {
+    return Math.max(0, (nowMs - startedAtMs) / 1000)
+  }
+  if (createdAt == null || createdAt <= 0) {
+    return null
+  }
+  return Math.max(0, nowMs / 1000 - createdAt)
 }
 
 export function TimingMetricsCell(props: TimingMetricsCellProps) {
   const { t } = useTranslation()
   const indicator = props.indicator ?? 'bar'
   const isPending = props.isPending === true
-  const pendingElapsed = usePendingElapsedSeconds(props.createdAt, isPending)
+  const pendingElapsed = usePendingElapsedSeconds(
+    props.createdAt,
+    props.startedAtMs,
+    isPending
+  )
   const showFirstToken = props.isStream
   const firstTokenSeconds =
     props.frtMs != null && props.frtMs > 0 ? props.frtMs / 1000 : null
@@ -134,7 +179,14 @@ export function TimingMetricsCell(props: TimingMetricsCellProps) {
   if (!isPending) {
     totalTimeLabel = formatUseTime(props.useTimeSec)
   } else if (pendingElapsed != null) {
-    totalTimeLabel = formatUseTime(pendingElapsed)
+    // The request cannot finish before its first token. Server/browser clock
+    // skew or a row created after the request started can make the live timer
+    // look shorter than the first-token latency already shown on this row.
+    const elapsedSeconds =
+      firstTokenSeconds != null
+        ? Math.max(pendingElapsed, firstTokenSeconds)
+        : pendingElapsed
+    totalTimeLabel = formatUseTime(elapsedSeconds)
   } else {
     totalTimeLabel = '—'
   }

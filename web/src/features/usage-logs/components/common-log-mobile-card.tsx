@@ -228,6 +228,7 @@ export function CommonLogMobileCard<TData>(props: {
                   indicator='dot'
                   isPending={log.status === 1}
                   createdAt={log.created_at}
+                  startedAtMs={other?.started_at_ms}
                   compact
                   className='min-h-6 max-w-full min-w-0 items-center justify-end [&>div]:justify-end'
                 />

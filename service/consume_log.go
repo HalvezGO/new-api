@@ -54,6 +54,7 @@ func RecordPendingConsumeLog(c *gin.Context, relayInfo *relaycommon.RelayInfo) i
 	createdAt := int64(0)
 	if !relayInfo.StartTime.IsZero() {
 		createdAt = relayInfo.StartTime.Unix()
+		other.SetPublic("started_at_ms", relayInfo.StartTime.UnixMilli())
 	}
 	id, err := model.RecordPendingConsumeLog(c, relayInfo.UserId, model.RecordConsumeLogParams{
 		ModelName: relayInfo.OriginModelName,
