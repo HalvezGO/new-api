@@ -23,6 +23,21 @@ func newStreamingRelayInfo(t *testing.T) *relaycommon.RelayInfo {
 	return relayInfo
 }
 
+// Pending rows are anchored to the request start, the same origin used for
+// first-token latency and the settled duration. Otherwise the live timer starts
+// after token counting/pre-consume and can lag behind the first-token value.
+func TestPendingConsumeLogUsesRequestStartAsCreatedAt(t *testing.T) {
+	model.DB.Exec("DELETE FROM logs")
+	relayInfo := newStreamingRelayInfo(t)
+
+	id := RecordPendingConsumeLog(sweepTestContext(), relayInfo)
+	require.NotZero(t, id)
+
+	var reloaded model.Log
+	require.NoError(t, model.DB.First(&reloaded, id).Error)
+	assert.Equal(t, relayInfo.StartTime.Unix(), reloaded.CreatedAt)
+}
+
 // While a stream is still running, the first-token latency lands on the pending
 // row so the logs list can show progress instead of a placeholder.
 func TestFirstTokenUpdatesPendingConsumeLog(t *testing.T) {

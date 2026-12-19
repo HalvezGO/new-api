@@ -51,6 +51,10 @@ func RecordPendingConsumeLog(c *gin.Context, relayInfo *relaycommon.RelayInfo) i
 		// rest of admin_info (stripped from user-facing log payloads).
 		other.SetAdmin("node_name", common.NodeName)
 	}
+	createdAt := int64(0)
+	if !relayInfo.StartTime.IsZero() {
+		createdAt = relayInfo.StartTime.Unix()
+	}
 	id, err := model.RecordPendingConsumeLog(c, relayInfo.UserId, model.RecordConsumeLogParams{
 		ModelName: relayInfo.OriginModelName,
 		TokenName: c.GetString("token_name"),
@@ -61,6 +65,7 @@ func RecordPendingConsumeLog(c *gin.Context, relayInfo *relaycommon.RelayInfo) i
 		// runs in the handler), so use the nil-safe accessor: 0 means "settled
 		// later", and the finalize update writes the real channel id.
 		ChannelId: relayInfo.GetChannelID(),
+		CreatedAt: createdAt,
 		Other:     other,
 	})
 	if err != nil {

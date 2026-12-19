@@ -355,9 +355,9 @@ type RecordConsumeLogParams struct {
 	IsStream         bool              `json:"is_stream"`
 	Group            string            `json:"group"`
 	Other            *LogOther         `json:"other"`
-	// CreatedAt is the request-start time used when exporting quota data from
-	// an in-place finalized row, so the export lands in the request's hour
-	// bucket. Unset (0) falls back to now.
+	// CreatedAt is the request-start time. Pending rows use it as their row
+	// time and in-place finalization uses it for quota export, so both share the
+	// request's start anchor. Unset (0) falls back to now.
 	CreatedAt int64 `json:"created_at"`
 }
 
@@ -463,7 +463,10 @@ func RecordPendingConsumeLog(c *gin.Context, userId int, params RecordConsumeLog
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
-	createdAt := common.GetTimestamp()
+	createdAt := params.CreatedAt
+	if createdAt <= 0 {
+		createdAt = common.GetTimestamp()
+	}
 	needRecordIp := false
 	if settingMap, err := GetUserSetting(userId, false); err == nil {
 		needRecordIp = settingMap.RecordIpLog
