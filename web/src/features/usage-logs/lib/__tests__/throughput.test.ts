@@ -56,6 +56,14 @@ describe('usage log throughput', () => {
     expect(getTokensPerSecondAfterFirstToken(0, 35, 33700)).toBeNull()
   })
 
+  test('omits the post-first-token TPS when the generation window is too short', () => {
+    // 172 tokens in a 3ms window would otherwise report 57,333 t/s.
+    expect(getTokensPerSecondAfterFirstToken(172, 3.4, 3397)).toBeNull()
+    expect(getTokensPerSecondAfterFirstToken(241, 7.1, 7099)).toBeNull()
+    expect(getTokensPerSecondAfterFirstToken(20, 1.199, 1000)).toBeNull()
+    expect(getTokensPerSecondAfterFirstToken(20, 1.2, 1000)).toBeCloseTo(100, 3)
+  })
+
   test('prefers millisecond duration and falls back to whole seconds', () => {
     expect(
       getEffectiveUseTimeSeconds({ use_time: 0, use_time_ms: 900 })

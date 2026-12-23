@@ -264,11 +264,15 @@ export function getTokensPerSecond(
   return completionTokens / useTimeSec
 }
 
+// A streaming window shorter than this is dominated by timestamp and final
+// chunk processing noise, and dividing by it produces meaningless TPS values.
+const MIN_GENERATION_WINDOW_MS = 200
+
 /**
  * Average output throughput over the generation window only (total duration
  * minus the first-token wait). Returns null when the first-token time is
- * unknown or leaves no positive generation window, so callers can omit the
- * parenthesized value instead of dividing by zero.
+ * unknown or the generation window is too short to measure reliably, so
+ * callers omit the parenthesized value instead of exposing a huge estimate.
  */
 export function getTokensPerSecondAfterFirstToken(
   completionTokens: number,
@@ -277,9 +281,9 @@ export function getTokensPerSecondAfterFirstToken(
 ): number | null {
   if (completionTokens <= 0) return null
   if (firstTokenMs == null || firstTokenMs <= 0) return null
-  const generationSec = useTimeSec - firstTokenMs / 1000
-  if (generationSec <= 0) return null
-  return completionTokens / generationSec
+  const generationMs = Math.round(useTimeSec * 1000) - firstTokenMs
+  if (generationMs < MIN_GENERATION_WINDOW_MS) return null
+  return completionTokens / (generationMs / 1000)
 }
 
 /**
